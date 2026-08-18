@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: reality-layer-badminton
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.2

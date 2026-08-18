@@ -16,6 +16,9 @@ const wss = new WebSocketServer({ server, path: '/ws' });
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
+// Health check for Render
+app.get('/api/health', (req, res) => res.json({ ok: true, ts: Date.now() }));
+
 const JWT_SECRET = 'reality-layer-demo-secret-2026';
 const wsClients = new Map(); // userId -> Set<ws>
 
