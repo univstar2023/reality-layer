@@ -1,0 +1,5 @@
+node_modules/
+reality.db
+reality.db-shm
+reality.db-wal
+.DS_Store

@@ -1,0 +1,17 @@
+{
+  "name": "reality-badminton",
+  "version": "1.0.0",
+  "description": "Reality Layer Demo - Badminton Buddy Matching",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "better-sqlite3": "^11.0.0",
+    "ws": "^8.18.0",
+    "bcryptjs": "^2.4.3",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Reality Layer — 球友匹配</title>
+<style>
+:root {
+  --bg: #0a0e1a; --surface: #131826; --surface2: #1a2138; --border: #2a3454;
+  --text: #e8ecf5; --text-dim: #7a8aaa; --accent: #4FC3F7; --accent2: #00E676;
+  --warn: #FFB74D; --danger: #FF5252; --purple: #BA68C8;
+  --radius: 16px;
+}
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; }
+
+/* ===== Auth ===== */
+.auth-wrap { display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
+.auth-card { background:var(--surface); border:1px solid var(--border); border-radius:24px; padding:36px 28px; width:100%; max-width:380px; }
+.auth-card h1 { font-size:22px; text-align:center; margin-bottom:4px; }
+.auth-card .sub { font-size:13px; color:var(--text-dim); text-align:center; margin-bottom:28px; }
+.auth-card .tagline { font-size:12px; color:var(--accent); text-align:center; margin-bottom:24px; letter-spacing:1px; }
+.field { margin-bottom:16px; }
+.field label { display:block; font-size:12px; color:var(--text-dim); margin-bottom:6px; }
+.field input { width:100%; padding:14px 16px; background:var(--surface2); border:1px solid var(--border); border-radius:12px; color:var(--text); font-size:15px; outline:none; }
+.field input:focus { border-color:var(--accent); }
+.btn { width:100%; padding:15px; border:none; border-radius:12px; font-size:15px; font-weight:600; cursor:pointer; transition:opacity .2s; }
+.btn-primary { background:linear-gradient(135deg,var(--accent),#29B6F6); color:#0a0e1a; }
+.btn-ghost { background:transparent; border:1px solid var(--border); color:var(--text-dim); }
+.btn:active { opacity:.7; }
+.auth-switch { text-align:center; margin-top:20px; font-size:13px; color:var(--text-dim); }
+.auth-switch span { color:var(--accent); cursor:pointer; }
+.demo-hint { margin-top:24px; padding:12px; background:var(--surface2); border-radius:10px; font-size:11px; color:var(--text-dim); line-height:1.8; text-align:center; }
+.demo-hint b { color:var(--accent); }
+
+/* ===== App layout ===== */
+.app { display:none; min-height:100vh; flex-direction:column; }
+.app.active { display:flex; }
+
+.topbar { position:sticky; top:0; z-index:50; background:rgba(10,14,26,.92); backdrop-filter:blur(12px); border-bottom:1px solid var(--border); padding:12px 16px; display:flex; align-items:center; justify-content:space-between; }
+.topbar .logo { font-size:15px; font-weight:700; display:flex; align-items:center; gap:8px; }
+.topbar .logo .dot { width:8px; height:8px; border-radius:50%; background:var(--accent2); box-shadow:0 0 8px var(--accent2); }
+.topbar .me { display:flex; align-items:center; gap:8px; cursor:pointer; }
+.topbar .avatar { width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; color:#0a0e1a; }
+
+/* Tabs */
+.tabs { position:sticky; top:57px; z-index:40; display:flex; background:var(--surface); border-bottom:1px solid var(--border); }
+.tab { flex:1; padding:13px 0; text-align:center; font-size:12px; color:var(--text-dim); cursor:pointer; border-bottom:2px solid transparent; transition:.2s; }
+.tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+.tab .badge { display:inline-block; min-width:18px; height:18px; padding:0 5px; background:var(--danger); border-radius:9px; font-size:10px; line-height:18px; color:#fff; margin-left:4px; }
+
+/* Pages */
+.page { display:none; padding:16px; padding-bottom:80px; }
+.page.active { display:block; }
+
+/* Map */
+.map-container { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-bottom:16px; position:relative; }
+.map-canvas { display:block; width:100%; height:280px; background:radial-gradient(ellipse at center, #0f1729 0%, #0a0e1a 100%); }
+.map-overlay { position:absolute; top:12px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:flex-start; pointer-events:none; }
+.map-info { background:rgba(19,24,38,.85); backdrop-filter:blur(8px); padding:8px 12px; border-radius:10px; font-size:11px; color:var(--text-dim); }
+.map-info b { color:var(--accent2); font-size:13px; }
+.map-legend { background:rgba(19,24,38,.85); padding:6px 10px; border-radius:8px; font-size:10px; color:var(--text-dim); }
+
+/* Scan button */
+.scan-btn { width:100%; padding:16px; background:linear-gradient(135deg,var(--accent2),#00C853); color:#0a0e1a; border:none; border-radius:14px; font-size:15px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; }
+.scan-btn:active { transform:scale(.98); }
+.scan-btn.scanning { opacity:.6; pointer-events:none; }
+
+/* Feed cards */
+.section-title { font-size:12px; color:var(--text-dim); margin:20px 0 12px; text-transform:uppercase; letter-spacing:1px; }
+.opp-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:12px; animation:slideIn .4s ease; }
+@keyframes slideIn { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+.opp-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+.opp-head .who { display:flex; align-items:center; gap:10px; }
+.opp-head .avatar { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:700; color:#0a0e1a; }
+.opp-head .name { font-size:15px; font-weight:600; }
+.opp-head .dist { font-size:11px; color:var(--text-dim); }
+.score-ring { position:relative; width:44px; height:44px; }
+.score-ring svg { transform:rotate(-90deg); }
+.score-ring .val { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+.opp-tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.tag { padding:4px 10px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; font-size:11px; color:var(--accent); }
+.tag.match { background:rgba(0,230,118,.12); border-color:rgba(0,230,118,.3); color:var(--accent2); }
+.opp-desc { font-size:13px; color:var(--text); line-height:1.5; margin-bottom:12px; }
+.opp-ai { font-size:11px; color:var(--text-dim); background:var(--surface2); padding:8px 10px; border-radius:8px; border-left:2px solid var(--accent); margin-bottom:12px; line-height:1.5; }
+.opp-ai::before { content:'AI Discovery · '; color:var(--accent); font-weight:600; }
+.opp-actions { display:flex; gap:8px; }
+.opp-actions .btn { flex:1; padding:11px; font-size:13px; border-radius:10px; }
+.btn-msg { background:var(--accent); color:#0a0e1a; border:none; font-weight:600; }
+.btn-dismiss { background:transparent; border:1px solid var(--border); color:var(--text-dim); }
+.btn-accept { background:var(--accent2); color:#0a0e1a; border:none; font-weight:600; }
+
+/* Incoming card variant */
+.opp-card.incoming { border-color:var(--warn); border-style:dashed; }
+.opp-card.incoming .opp-ai { border-left-color:var(--warn); }
+
+/* Profile */
+.profile-section { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:16px; }
+.profile-section h3 { font-size:13px; color:var(--text-dim); text-transform:uppercase; letter-spacing:1px; margin-bottom:12px; }
+.level-row { display:flex; gap:8px; flex-wrap:wrap; }
+.level-chip { padding:8px 14px; background:var(--surface2); border:1px solid var(--border); border-radius:10px; font-size:13px; cursor:pointer; }
+.level-chip.active { background:var(--accent); color:#0a0e1a; border-color:var(--accent); font-weight:600; }
+.time-chips { display:flex; gap:8px; flex-wrap:wrap; }
+.time-chip { padding:8px 12px; background:var(--surface2); border:1px solid var(--border); border-radius:10px; font-size:12px; cursor:pointer; }
+.time-chip.active { background:var(--accent2); color:#0a0e1a; border-color:var(--accent2); }
+
+/* Permission toggles */
+.perm-row { display:flex; align-items:center; justify-content:space-between; padding:12px 0; border-bottom:1px solid var(--border); }
+.perm-row:last-child { border:none; }
+.perm-row .label { font-size:14px; }
+.perm-row .desc { font-size:11px; color:var(--text-dim); }
+.toggle { width:44px; height:24px; background:var(--border); border-radius:12px; position:relative; cursor:pointer; transition:.2s; flex-shrink:0; }
+.toggle.on { background:var(--accent2); }
+.toggle::after { content:''; position:absolute; top:2px; left:2px; width:20px; height:20px; background:#fff; border-radius:50%; transition:.2s; }
+.toggle.on::after { transform:translateX(20px); }
+
+/* Range slider */
+.range-wrap { margin-top:12px; }
+.range-wrap input[type=range] { width:100%; accent-color:var(--accent); }
+.range-labels { display:flex; justify-content:space-between; font-size:11px; color:var(--text-dim); margin-top:4px; }
+
+/* Log */
+.log-item { display:flex; gap:12px; padding:12px 0; border-bottom:1px solid var(--border); }
+.log-item .icon { width:8px; height:8px; border-radius:50%; margin-top:6px; flex-shrink:0; }
+.log-item .content .desc { font-size:13px; }
+.log-item .content .meta { font-size:11px; color:var(--text-dim); margin-top:2px; }
+.log-item .lbl { font-size:10px; padding:2px 8px; border-radius:6px; background:var(--surface2); color:var(--text-dim); }
+
+/* Modal */
+.modal-bg { position:fixed; inset:0; background:rgba(0,0,0,.7); z-index:100; display:none; align-items:flex-end; justify-content:center; }
+.modal-bg.active { display:flex; }
+.modal { background:var(--surface); border-radius:24px 24px 0 0; width:100%; max-width:480px; padding:24px 20px; max-height:85vh; overflow-y:auto; animation:slideUp .3s ease; }
+@keyframes slideUp { from { transform:translateY(100%); } to { transform:translateY(0); } }
+.modal .close { float:right; font-size:20px; color:var(--text-dim); cursor:pointer; }
+.modal h2 { font-size:18px; margin-bottom:16px; }
+.modal .msg-input { width:100%; padding:14px; background:var(--surface2); border:1px solid var(--border); border-radius:12px; color:var(--text); font-size:14px; resize:none; outline:none; min-height:80px; margin-bottom:12px; }
+.modal .msg-list { max-height:200px; overflow-y:auto; margin-bottom:12px; }
+.msg-bubble { padding:10px 14px; border-radius:14px; font-size:13px; margin-bottom:8px; max-width:80%; }
+.msg-bubble.me { background:var(--accent); color:#0a0e1a; margin-left:auto; }
+.msg-bubble.them { background:var(--surface2); }
+.msg-bubble .sender { font-size:10px; color:var(--text-dim); margin-bottom:2px; }
+
+/* Toast */
+.toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:var(--surface); border:1px solid var(--accent); padding:12px 24px; border-radius:12px; font-size:13px; z-index:200; animation:fadeIn .3s; }
+@keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+
+/* Empty state */
+.empty { text-align:center; padding:40px 20px; color:var(--text-dim); }
+.empty .emoji { font-size:40px; margin-bottom:12px; }
+.empty .title { font-size:15px; margin-bottom:6px; color:var(--text); }
+.empty .desc { font-size:12px; line-height:1.6; }
+
+/* GPS banner */
+.gps-banner { background:rgba(255,183,77,.12); border:1px solid rgba(255,183,77,.3); border-radius:12px; padding:10px 14px; font-size:12px; color:var(--warn); margin-bottom:12px; display:flex; align-items:center; gap:8px; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<!-- ===== Auth ===== -->
+<div class="auth-wrap" id="authWrap">
+  <div class="auth-card">
+    <div class="tagline">DON'T SEARCH. LET REALITY FIND YOU.</div>
+    <h1 id="authTitle">Reality Layer</h1>
+    <div class="sub" id="authSub">球友匹配 · 让附近的人找到你</div>
+    <div id="authFields">
+      <div class="field" id="nameField" style="display:none">
+        <label>昵称</label>
+        <input type="text" id="nameInput" placeholder="你想被怎么称呼？">
+      </div>
+      <div class="field">
+        <label>用户名</label>
+        <input type="text" id="usernameInput" placeholder="登录用用户名" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>密码</label>
+        <input type="password" id="passwordInput" placeholder="密码">
+      </div>
+    </div>
+    <button class="btn btn-primary" id="authBtn">登录</button>
+    <div class="auth-switch" id="authSwitch">
+      没有账号？<span id="switchMode">注册</span>
+    </div>
+    <div class="demo-hint">
+      测试账号：<br>
+      <b>demo</b> / demo123（Danny）<br>
+      <b>zhang</b> / zhang123（小张）<br>
+      <b>wang</b> / wang123（王哥）
+    </div>
+  </div>
+</div>
+
+<!-- ===== App ===== -->
+<div class="app" id="app">
+  <div class="topbar">
+    <div class="logo"><span class="dot"></span> Reality Layer</div>
+    <div class="me" onclick="logout()">
+      <div class="avatar" id="topAvatar">D</div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="feed" onclick="switchTab('feed')">发现 <span class="badge" id="feedBadge" style="display:none">0</span></div>
+    <div class="tab" data-tab="connections" onclick="switchTab('connections')">连接</div>
+    <div class="tab" data-tab="profile" onclick="switchTab('profile')">我的</div>
+  </div>
+
+  <!-- Feed page -->
+  <div class="page active" id="page-feed">
+    <div class="gps-banner" id="gpsBanner" style="display:none" onclick="requestGPS()">
+      📍 点击授权定位，让附近的球友发现你
+    </div>
+    <div class="map-container">
+      <canvas class="map-canvas" id="mapCanvas"></canvas>
+      <div class="map-overlay">
+        <div class="map-info">扫描范围 <b id="rangeText">3km</b> 内有 <b id="nearbyCount">0</b> 位球友</div>
+        <div class="map-legend">🟢 你 · 🔵 球友</div>
+      </div>
+    </div>
+    <button class="scan-btn" id="scanBtn" onclick="doScan()">
+      🔍 立即扫描附近球友
+    </button>
+    <div class="section-title">机会 Feed</div>
+    <div id="oppList">
+      <div class="empty">
+        <div class="emoji">🏸</div>
+        <div class="title">还没有发现机会</div>
+        <div class="desc">点击上方按钮扫描，<br>或等待 AI 自动发现附近的球友</div>
+      </div>
+    </div>
+    <div class="section-title">收到的消息</div>
+    <div id="incomingList">
+      <div class="empty" style="padding:20px"><div class="desc">暂无收到的消息</div></div>
+    </div>
+    <div class="section-title" style="margin-top:24px">Reality Log</div>
+    <div id="logList"></div>
+  </div>
+
+  <!-- Connections page -->
+  <div class="page" id="page-connections">
+    <div class="section-title">已建立的连接</div>
+    <div id="connList">
+      <div class="empty">
+        <div class="emoji">🤝</div>
+        <div class="title">还没有连接</div>
+        <div class="desc">当双方都同意后，<br>连接会出现在这里</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile page -->
+  <div class="page" id="page-profile">
+    <div class="profile-section">
+      <h3>我的水平</h3>
+      <div class="level-row" id="levelRow">
+        <div class="level-chip" data-level="初级">初级</div>
+        <div class="level-chip active" data-level="中级">中级</div>
+        <div class="level-chip" data-level="高级">高级</div>
+        <div class="level-chip" data-level="教练">教练</div>
+      </div>
+    </div>
+    <div class="profile-section">
+      <h3>空闲时间</h3>
+      <div class="time-chips" id="timeRow">
+        <div class="time-chip" data-time="工作日早上">工作日早上</div>
+        <div class="time-chip active" data-time="工作日晚上">工作日晚上</div>
+        <div class="time-chip" data-time="周末上午">周末上午</div>
+        <div class="time-chip" data-time="周末下午">周末下午</div>
+        <div class="time-chip" data-time="均可">均可</div>
+      </div>
+    </div>
+    <div class="profile-section">
+      <h3>扫描范围</h3>
+      <div class="range-wrap">
+        <input type="range" min="500" max="10000" step="500" value="3000" id="rangeSlider">
+        <div class="range-labels"><span>500m</span><span id="rangeVal">3km</span><span>10km</span></div>
+      </div>
+    </div>
+    <div class="profile-section">
+      <h3>隐私权限</h3>
+      <div class="perm-row">
+        <div><div class="label">允许被发现</div><div class="desc">关闭后，你不会出现在别人的扫描结果中</div></div>
+        <div class="toggle on" id="permDiscoverable" onclick="togglePerm('discoverable', this)"></div>
+      </div>
+      <div class="perm-row">
+        <div><div class="label">附近的人匹配</div><div class="desc">允许基于距离的匹配</div></div>
+        <div class="toggle on" id="permNearby" onclick="togglePerm('nearby_match', this)"></div>
+      </div>
+      <div class="perm-row">
+        <div><div class="label">显示距离</div><div class="desc">让别人看到你和他们的距离</div></div>
+        <div class="toggle on" id="permDist" onclick="togglePerm('show_distance', this)"></div>
+      </div>
+      <div class="perm-row">
+        <div><div class="label">显示水平</div><div class="desc">让别人看到你的羽毛球水平</div></div>
+        <div class="toggle on" id="permLevel" onclick="togglePerm('show_level', this)"></div>
+      </div>
+    </div>
+    <button class="btn btn-ghost" onclick="logout()" style="margin-top:16px">退出登录</button>
+  </div>
+</div>
+
+<!-- ===== Modal ===== -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<script>
+let token = localStorage.getItem('rl_token');
+let currentUser = null;
+let myLevel = '中级';
+let myTime = '工作日晚上';
+let myRange = 3000;
+let perms = { discoverable:1, nearby_match:1, show_distance:1, show_level:1 };
+let nearbyUsers = [];
+let ws = null;
+
+// ===== Auth =====
+let isRegister = false;
+const authBtn = document.getElementById('authBtn');
+const switchMode = document.getElementById('switchMode');
+const nameField = document.getElementById('nameField');
+
+switchMode.onclick = () => {
+  isRegister = !isRegister;
+  authBtn.textContent = isRegister ? '注册' : '登录';
+  switchMode.textContent = isRegister ? '登录' : '注册';
+  document.getElementById('authTitle').textContent = isRegister ? '创建账号' : 'Reality Layer';
+  document.getElementById('authSub').textContent = isRegister ? '加入球友匹配网络' : '球友匹配 · 让附近的人找到你';
+  nameField.style.display = isRegister ? 'block' : 'none';
+};
+
+authBtn.onclick = async () => {
+  const username = document.getElementById('usernameInput').value.trim();
+  const password = document.getElementById('passwordInput').value;
+  if (!username || !password) return;
+  let url = '/api/login', body = { username, password };
+  if (isRegister) {
+    const name = document.getElementById('nameInput').value.trim() || username;
+    url = '/api/register'; body = { username, password, name };
+  }
+  try {
+    const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+    const data = await r.json();
+    if (!r.ok) { alert(data.error); return; }
+    token = data.token; currentUser = data.user;
+    localStorage.setItem('rl_token', token);
+    enterApp();
+  } catch(e) { alert('网络错误'); }
+};
+
+async function enterApp() {
+  document.getElementById('authWrap').style.display = 'none';
+  document.getElementById('app').classList.add('active');
+  document.getElementById('topAvatar').textContent = currentUser.name[0];
+  document.getElementById('topAvatar').style.background = currentUser.avatar_color;
+  connectWS();
+  await loadProfile();
+  await requestGPS();
+  await loadNearby();
+  await loadOpps();
+  await loadLog();
+  await loadConnections();
+  drawMap();
+}
+
+function logout() {
+  localStorage.removeItem('rl_token');
+  token = null; currentUser = null;
+  if (ws) ws.close();
+  location.reload();
+}
+
+// ===== API helper =====
+async function api(path, method='GET', body=null) {
+  const opts = { method, headers: { 'Authorization': `Bearer ${token}`, 'Content-Type':'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const r = await fetch(path, opts);
+  if (r.status === 401) { logout(); return null; }
+  return r.json();
+}
+
+// ===== WebSocket =====
+function connectWS() {
+  if (ws) ws.close();
+  ws = new WebSocket(`ws://${location.host}/ws?token=${token}`);
+  ws.onmessage = (e) => {
+    const data = JSON.parse(e.data);
+    if (data.type === 'discovered' || data.type === 'new_message') {
+      showToast(`✨ ${data.from} ${data.type==='new_message'?'给你发了消息':'发现了你'}`);
+      loadOpps(); loadLog();
+    } else if (data.type === 'connection') {
+      showToast('🤝 连接已建立！');
+      loadConnections(); loadOpps(); loadLog();
+    }
+  };
+}
+
+// ===== GPS =====
+async function requestGPS() {
+  if (!navigator.geolocation) { return; }
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const { latitude, longitude } = pos.coords;
+      await api('/api/location', 'POST', { lat: latitude, lng: longitude });
+      document.getElementById('gpsBanner').style.display = 'none';
+      loadNearby(); drawMap();
+    },
+    (err) => {
+      document.getElementById('gpsBanner').style.display = 'flex';
+      // Fallback: use seed location (Huzhou)
+      if (currentUser) {
+        api('/api/location', 'POST', { lat: 30.8949, lng: 120.0870 });
+      }
+    },
+    { enableHighAccuracy:true, timeout:10000 }
+  );
+}
+
+// ===== Profile =====
+async function loadProfile() {
+  const data = await api('/api/profile');
+  if (!data) return;
+  perms = data.permissions;
+  myRange = data.user.scan_range || 3000;
+  // Update level from capabilities
+  if (data.capabilities[0]) myLevel = data.capabilities[0].level || '中级';
+  if (data.intents[0]) myTime = data.intents[0].preferred_time || '工作日晚上';
+  // Update UI
+  document.querySelectorAll('.level-chip').forEach(c => c.classList.toggle('active', c.dataset.level === myLevel));
+  document.querySelectorAll('.time-chip').forEach(c => c.classList.toggle('active', c.dataset.time === myTime));
+  document.getElementById('rangeSlider').value = myRange;
+  document.getElementById('rangeVal').textContent = (myRange/1000).toFixed(1)+'km';
+  document.getElementById('rangeText').textContent = (myRange/1000).toFixed(1)+'km';
+  // Update permission toggles
+  document.getElementById('permDiscoverable').classList.toggle('on', !!perms.discoverable);
+  document.getElementById('permNearby').classList.toggle('on', !!perms.nearby_match);
+  document.getElementById('permDist').classList.toggle('on', !!perms.show_distance);
+  document.getElementById('permLevel').classList.toggle('on', !!perms.show_level);
+}
+
+// Level selection
+document.querySelectorAll('.level-chip').forEach(c => {
+  c.onclick = async () => {
+    document.querySelectorAll('.level-chip').forEach(x => x.classList.remove('active'));
+    c.classList.add('active');
+    myLevel = c.dataset.level;
+    await api('/api/profile', 'PUT', { capabilities:[{tag:'羽毛球', level:myLevel}], intents:[{tag:'羽毛球', level:myLevel, preferred_time:myTime}] });
+    showToast('已更新');
+  };
+});
+
+// Time selection
+document.querySelectorAll('.time-chip').forEach(c => {
+  c.onclick = async () => {
+    document.querySelectorAll('.time-chip').forEach(x => x.classList.remove('active'));
+    c.classList.add('active');
+    myTime = c.dataset.time;
+    await api('/api/profile', 'PUT', { capabilities:[{tag:'羽毛球', level:myLevel}], intents:[{tag:'羽毛球', level:myLevel, preferred_time:myTime}] });
+    showToast('已更新');
+  };
+});
+
+// Range slider
+document.getElementById('rangeSlider').onchange = async (e) => {
+  myRange = parseInt(e.target.value);
+  document.getElementById('rangeVal').textContent = (myRange/1000).toFixed(1)+'km';
+  document.getElementById('rangeText').textContent = (myRange/1000).toFixed(1)+'km';
+  await api('/api/range', 'PUT', { range: myRange });
+  loadNearby(); drawMap();
+};
+
+// Permission toggles
+async function togglePerm(key, el) {
+  perms[key] = perms[key] ? 0 : 1;
+  el.classList.toggle('on', !!perms[key]);
+  await api('/api/permissions', 'PUT', perms);
+  showToast(perms[key] ? '已开启' : '已关闭');
+}
+
+// ===== Scan =====
+async function doScan() {
+  const btn = document.getElementById('scanBtn');
+  btn.classList.add('scanning');
+  btn.innerHTML = '⏳ 扫描中...';
+  const result = await api('/api/scan', 'POST');
+  btn.classList.remove('scanning');
+  btn.innerHTML = '🔍 立即扫描附近球友';
+  if (result && result.new_count > 0) {
+    showToast(`✨ 发现 ${result.new_count} 个新机会！`);
+  } else {
+    showToast('暂无新机会，稍后再试');
+  }
+  loadOpps(); loadLog();
+}
+
+// ===== Opportunities =====
+async function loadOpps() {
+  const data = await api('/api/opportunities');
+  if (!data) return;
+  renderOpps(data.mine || []);
+  renderIncoming(data.incoming || []);
+  const total = (data.mine||[]).length + (data.incoming||[]).length;
+  const badge = document.getElementById('feedBadge');
+  badge.textContent = total; badge.style.display = total > 0 ? 'inline-block' : 'none';
+}
+
+function renderOpps(opps) {
+  const list = document.getElementById('oppList');
+  if (!opps.length) {
+    list.innerHTML = '<div class="empty"><div class="emoji">🏸</div><div class="title">还没有发现机会</div><div class="desc">点击上方按钮扫描，<br>或等待 AI 自动发现附近的球友</div></div>';
+    return;
+  }
+  list.innerHTML = opps.map(o => oppCardHTML(o, false)).join('');
+}
+
+function renderIncoming(opps) {
+  const list = document.getElementById('incomingList');
+  if (!opps.length) {
+    list.innerHTML = '<div class="empty" style="padding:20px"><div class="desc">暂无收到的消息</div></div>';
+    return;
+  }
+  list.innerHTML = opps.map(o => oppCardHTML(o, true)).join('');
+}
+
+function oppCardHTML(o, incoming) {
+  const tags = (() => { try { return JSON.parse(o.matched_tags); } catch { return []; } })();
+  const tagArr = Array.isArray(tags) ? tags : [tags];
+  const scoreColor = o.match_score >= 75 ? '#00E676' : o.match_score >= 55 ? '#FFB74D' : '#FF5252';
+  const name = incoming ? o.other_name : (o.other_name || o.user_b_name);
+  const color = o.other_color || '#4FC3F7';
+  return `
+    <div class="opp-card ${incoming?'incoming':''}">
+      <div class="opp-head">
+        <div class="who">
+          <div class="avatar" style="background:${color}">${name[0]}</div>
+          <div>
+            <div class="name">${name}</div>
+            <div class="dist">📍 ${o.distance_m}m · ${o.match_type==='shared_intent'?'共同意愿':o.match_type==='mutual'?'双向匹配':o.match_type==='service'?'能力匹配':'附近'}</div>
+          </div>
+        </div>
+        <div class="score-ring">
+          <svg width="44" height="44">
+            <circle cx="22" cy="22" r="18" fill="none" stroke="#2a3454" stroke-width="3"/>
+            <circle cx="22" cy="22" r="18" fill="none" stroke="${scoreColor}" stroke-width="3" stroke-dasharray="${o.match_score*1.13} 113" stroke-linecap="round"/>
+          </svg>
+          <div class="val" style="color:${scoreColor}">${o.match_score}</div>
+        </div>
+      </div>
+      <div class="opp-tags">
+        ${tagArr.map(t => `<span class="tag match">🏸 ${t}</span>`).join('')}
+      </div>
+      <div class="opp-desc">${o.description}</div>
+      <div class="opp-ai">${o.ai_note}</div>
+      <div class="opp-actions">
+        ${incoming 
+          ? `<button class="btn btn-accept" onclick="acceptOpp(${o.id})">✓ 接受并连接</button><button class="btn btn-dismiss" onclick="dismissOpp(${o.id})">忽略</button>`
+          : `<button class="btn btn-msg" onclick="openMessage(${o.id})">💬 发第一条消息</button><button class="btn btn-dismiss" onclick="dismissOpp(${o.id})">稍后</button>`
+        }
+      </div>
+    </div>`;
+}
+
+async function openMessage(oppId) {
+  const data = await api(`/api/opportunities/${oppId}`);
+  if (!data) return;
+  const opp = data.opportunity;
+  const msgs = data.messages || [];
+  const otherName = opp.user_a_id === currentUser.id ? opp.user_b_name : opp.user_a_name;
+  document.getElementById('modalContent').innerHTML = `
+    <span class="close" onclick="closeModal()">&times;</span>
+    <h2>💬 ${otherName}</h2>
+    <div style="font-size:12px;color:var(--text-dim);margin-bottom:16px">${opp.description}</div>
+    <div class="msg-list" id="msgList">
+      ${msgs.map(m => `<div class="msg-bubble ${m.sender_id===currentUser.id?'me':'them'}"><div class="sender">${m.sender_name}</div>${m.content}</div>`).join('')}
+    </div>
+    <textarea class="msg-input" id="msgInput" placeholder="发送第一条消息..."></textarea>
+    <button class="btn btn-primary" onclick="sendMessage(${oppId})">发送</button>
+  `;
+  document.getElementById('modalBg').classList.add('active');
+  scrollMsgBottom();
+}
+
+function scrollMsgBottom() {
+  const list = document.getElementById('msgList');
+  if (list) list.scrollTop = list.scrollHeight;
+}
+
+async function sendMessage(oppId) {
+  const input = document.getElementById('msgInput');
+  const content = input.value.trim();
+  if (!content) return;
+  await api(`/api/opportunities/${oppId}/action`, 'POST', { action:'message', content });
+  input.value = '';
+  openMessage(oppId);
+  loadOpps(); loadLog();
+}
+
+async function acceptOpp(oppId) {
+  await api(`/api/opportunities/${oppId}/action`, 'POST', { action:'accept' });
+  closeModal();
+  showToast('🤝 连接已建立！');
+  loadOpps(); loadConnections(); loadLog();
+}
+
+async function dismissOpp(oppId) {
+  await api(`/api/opportunities/${oppId}/action`, 'POST', { action:'dismiss' });
+  loadOpps(); loadLog();
+}
+
+function closeModal() {
+  document.getElementById('modalBg').classList.remove('active');
+}
+document.getElementById('modalBg').onclick = (e) => { if (e.target.id === 'modalBg') closeModal(); };
+
+// ===== Connections =====
+async function loadConnections() {
+  const data = await api('/api/connections');
+  const list = document.getElementById('connList');
+  if (!data || !data.length) {
+    list.innerHTML = '<div class="empty"><div class="emoji">🤝</div><div class="title">还没有连接</div><div class="desc">当双方都同意后，<br>连接会出现在这里</div></div>';
+    return;
+  }
+  list.innerHTML = data.map(c => `
+    <div class="opp-card">
+      <div class="opp-head">
+        <div class="who">
+          <div class="avatar" style="background:${c.other_color}">${c.other_name[0]}</div>
+          <div><div class="name">${c.other_name}</div><div class="dist">已连接 · ${new Date(c.created_at*1000).toLocaleDateString()}</div></div>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+// ===== Log =====
+async function loadLog() {
+  const data = await api('/api/log');
+  const list = document.getElementById('logList');
+  if (!data || !data.length) { list.innerHTML = ''; return; }
+  const colorMap = { new:'#00E676', potential:'#FFB74D', connected:'#4FC3F7', actioned:'#BA68C8', missed:'#FF5252', info:'#7a8aaa' };
+  list.innerHTML = data.slice(0,20).map(l => `
+    <div class="log-item">
+      <div class="icon" style="background:${colorMap[l.status]||'#7a8aaa'}"></div>
+      <div class="content">
+        <div class="desc">${l.description}</div>
+        <div class="meta">${new Date(l.created_at*1000).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})} · <span class="lbl">${l.label||''}</span></div>
+      </div>
+    </div>`).join('');
+}
+
+// ===== Nearby & Map =====
+async function loadNearby() {
+  const data = await api('/api/nearby');
+  if (!data) return;
+  nearbyUsers = data.users || [];
+  myRange = data.myRange || myRange;
+  document.getElementById('nearbyCount').textContent = nearbyUsers.length;
+  drawMap();
+}
+
+function drawMap() {
+  const canvas = document.getElementById('mapCanvas');
+  if (!canvas) return;
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = 280;
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+
+  const cx = w/2, cy = h/2;
+  // Range rings
+  for (let i = 1; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, (Math.min(w,h)/2 - 20) * i/3, 0, Math.PI*2);
+    ctx.strokeStyle = i === 3 ? 'rgba(79,195,247,.3)' : 'rgba(79,195,247,.1)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  // Range label
+  ctx.fillStyle = 'rgba(79,195,247,.4)';
+  ctx.font = '10px sans-serif';
+  ctx.fillText(`${(myRange/1000).toFixed(1)}km`, cx + Math.min(w,h)/2 - 30, cy - Math.min(w,h)/2 + 30);
+
+  // Me (center)
+  ctx.beginPath();
+  ctx.arc(cx, cy, 8, 0, Math.PI*2);
+  ctx.fillStyle = '#00E676';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy, 14, 0, Math.PI*2);
+  ctx.strokeStyle = 'rgba(0,230,118,.3)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Other users
+  const maxDist = myRange;
+  nearbyUsers.forEach(u => {
+    const ratio = Math.min(1, u.distance / maxDist);
+    const angle = (u.id * 137.5) % 360 * Math.PI / 180; // golden angle for spread
+    const r = ratio * (Math.min(w,h)/2 - 25);
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + Math.sin(angle) * r;
+    // dot
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI*2);
+    ctx.fillStyle = u.avatar_color || '#4FC3F7';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, 10, 0, Math.PI*2);
+    ctx.strokeStyle = u.avatar_color ? u.avatar_color + '40' : 'rgba(79,195,247,.25)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // name
+    ctx.fillStyle = 'rgba(232,236,245,.7)';
+    ctx.font = '10px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(u.name, x, y - 14);
+  });
+  ctx.textAlign = 'start';
+}
+
+// ===== Tabs =====
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  if (name === 'feed') drawMap();
+}
+
+// ===== Toast =====
+let toastTimer = null;
+function showToast(msg) {
+  let t = document.querySelector('.toast');
+  if (t) t.remove();
+  t = document.createElement('div');
+  t.className = 'toast';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.remove(), 3000);
+}
+
+// ===== Init =====
+if (token) {
+  // Validate token by loading profile
+  fetch('/api/profile', { headers: { 'Authorization': `Bearer ${token}` } })
+    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    .then(data => { currentUser = data.user; enterApp(); })
+    .catch(() => { localStorage.removeItem('rl_token'); token = null; });
+}
+
+window.addEventListener('resize', drawMap);
+</script>
+</body>
+</html>
